@@ -92,11 +92,19 @@ def reduce_shards_to_doc(task: RELTask, shards: Iterable[Doc]) -> Doc:
         )
         doc = Doc.from_docs(shards, ensure_whitespace=True)
 
-    # REL information from shards can be simply appended.
-    setattr(
-        doc._,
-        task.field,
-        [rel_items for shard in shards for rel_items in getattr(shard._, task.field)],
-    )
+    relations = []
+    entity_offset = 0
+    for shard in shards:
+        for rel in getattr(shard._, task.field):
+            relations.append(
+                rel.model_copy(
+                    update={
+                        "dep": rel.dep + entity_offset,
+                        "dest": rel.dest + entity_offset,
+                    }
+                )
+            )
+        entity_offset += len(shard.ents)
+    setattr(doc._, task.field, relations)
 
     return doc

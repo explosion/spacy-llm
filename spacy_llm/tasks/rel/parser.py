@@ -20,13 +20,20 @@ def parse_responses_v1(
     for responses_for_doc, shards_for_doc in zip(responses, shards):
         results_for_doc: List[List[RelationItem]] = []
         for response, shard in zip(responses_for_doc, shards_for_doc):
+            # Prompts use document-wide ENT ids. Return indices into this shard's entities.
+            entity_indices = {
+                ent.id_ if ent.id_.startswith("ENT") else f"ENT{i}": i
+                for i, ent in enumerate(shard.ents)
+            }
             relations: List[RelationItem] = []
             for line in response.strip().split("\n"):
                 try:
                     rel_item = RelationItem.model_validate_json(line)
-                    if 0 <= rel_item.dep < len(shard.ents) and 0 <= rel_item.dest < len(
-                        shard.ents
-                    ):
+                    dep = entity_indices.get(f"ENT{rel_item.dep}")
+                    dest = entity_indices.get(f"ENT{rel_item.dest}")
+                    if dep is not None and dest is not None:
+                        rel_item.dep = dep
+                        rel_item.dest = dest
                         relations.append(rel_item)
                 except ValidationError:
                     msg.warn(

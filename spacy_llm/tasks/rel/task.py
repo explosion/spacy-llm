@@ -126,6 +126,7 @@ class RELTask(BuiltinTaskWithLabels):
                 start=ent_idx[0],
                 end=ent_idx[1],
                 label=doc.ents[i].label,
+                span_id=f"ENT{i}",
                 vector=doc.ents[i].vector,
                 vector_norm=doc.ents[i].vector_norm,
                 kb_id=doc.ents[i].kb_id_,
