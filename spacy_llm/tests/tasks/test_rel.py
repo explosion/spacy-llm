@@ -236,6 +236,33 @@ def test_rel_serde(noop_config, tmp_path: Path):
     assert task1._label_dict == task2._label_dict == task3._label_dict == labels
 
 
+def test_rel_shard_entity_indices():
+    task = make_rel_task(labels=["Visits"], template="{{ text }}")
+    doc = Doc(
+        get_lang_class("en")().vocab,
+        words="Alice visits Paris and Bob visits London today".split(),
+    )
+    doc.ents = [
+        Span(doc, 0, 1, label="PER"),
+        Span(doc, 2, 3, label="LOC"),
+        Span(doc, 4, 5, label="PER"),
+        Span(doc, 6, 7, label="LOC"),
+    ]
+    prompts, shards = next(iter(task.generate_prompts([doc], context_length=5)))
+    assert [prompt.strip() for prompt in prompts] == [
+        "Alice[ENT0:PER] visits Paris[ENT1:LOC] and",
+        "Bob[ENT2:PER] visits London[ENT3:LOC] today",
+    ]
+    first = '{"dep": "ENT0", "dest": "ENT1", "relation": "Visits"}'
+    second = '{"dep": "ENT2", "dest": "ENT3", "relation": "Visits"}'
+    result = next(
+        iter(task.parse_responses([shards], [[first, second + "\n" + first]]))
+    )
+    assert [
+        (result.ents[rel.dep].text, result.ents[rel.dest].text) for rel in result._.rel
+    ] == [("Alice", "Paris"), ("Bob", "London")]
+
+
 def test_incorrect_indexing():
     """Tests whether incorrect indexing is handled properly (i. e. when the LLM response indices non-existent
     entities).
