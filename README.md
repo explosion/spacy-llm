@@ -69,6 +69,19 @@ python -m pip install spacy-llm
 
 > ⚠️ This package is still experimental and it is possible that changes made to the interface will be breaking in minor version updates.
 
+### Loading Llama 2 from disk
+
+If you have a local Hugging Face checkpoint, set `model_path` to the directory
+containing the weights, tokenizer and generation configuration. Keep `name`
+set to the corresponding supported model. Omit `model_path` to use the Hub.
+
+```ini
+[components.llm.model]
+@llm_models = "spacy.Llama2.v1"
+name = "Llama-2-7b-hf"
+model_path = "/models/Llama-2-7b-hf"
+```
+
 ## 🐍 Quickstart
 
 Let's run some text classification using a GPT model from OpenAI. 
