@@ -2,10 +2,13 @@ import numbers
 from pathlib import Path
 
 import pytest
+import spacy
 from confection import Config
 from spacy.pipeline import EntityLinker
 from spacy.tokens import Span
 
+from spacy_llm.tasks.ner.registry import make_ner_task_v3
+from spacy_llm.tasks.util.sharding import make_shard_mapper
 from spacy_llm.tests.compat import has_openai_key
 from spacy_llm.util import assemble_from_config
 
@@ -13,6 +16,26 @@ from .util import ShardingCountTask  # noqa: F401
 
 _CONTEXT_LENGTH = 20
 _TEXT = "Do one thing every day that scares you. The only thing we have to fear is fear itself."
+
+
+@pytest.mark.parametrize("text", ["", "Paris"])
+def test_minimum_shard_over_budget(text):
+    doc = spacy.blank("en").make_doc(text)
+    task = make_ner_task_v3(labels=["LOCATION"], template="Find cities: {{ text }}")
+    with pytest.raises(ValueError, match="context length"):
+        list(task.generate_prompts([doc], context_length=1))
+
+
+def test_ner_prompt_budget_uses_configured_estimator():
+    doc = spacy.blank("en").make_doc("Paris Berlin London")
+    task = make_ner_task_v3(
+        labels=["LOCATION"],
+        template="City: {{ text }}",
+        shard_mapper=make_shard_mapper(n_token_estimator=len, buffer_frac=1.0),
+    )
+    prompts, shards = next(task.generate_prompts([doc], context_length=13))
+    assert all(len(prompt) <= 13 for prompt in prompts)
+    assert [token.text for shard in shards for token in shard] == [t.text for t in doc]
 
 
 @pytest.fixture

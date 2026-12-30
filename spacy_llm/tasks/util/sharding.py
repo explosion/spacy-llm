@@ -65,7 +65,7 @@ def make_shard_mapper(
                 n_tries = 0
 
                 while fits_in_context is False:
-                    end_idx = start_idx + int(len(remaining_doc) * fraction)
+                    end_idx = start_idx + max(1, int(len(remaining_doc) * fraction))
                     shard = doc[start_idx:end_idx].as_doc(copy_user_data=True)
                     fits_in_context = (
                         n_tok_est(render_template(shard, len(shards), i_doc, n_shards))
@@ -75,11 +75,10 @@ def make_shard_mapper(
                     fraction /= 2
                     n_tries += 1
 
-                    # If prompt is too large even with shard of a single token, raise error - we can't shard any more
-                    # than this. This is an edge case and will most likely never occur.
-                    if len(shard) == 1 and not fits_in_context:
+                    # An empty document or a single token cannot be split further.
+                    if len(shard) <= 1 and not fits_in_context:
                         raise ValueError(
-                            "Prompt size doesn't allow for the inclusion for shard of length 1. Please "
+                            "Prompt exceeds the context length at the smallest shard size. Please "
                             "review your prompt and reduce its size."
                         )
 
