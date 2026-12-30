@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 
 from confection import SimpleFrozenDict
@@ -18,7 +19,11 @@ class Llama2(HuggingFace):
         config_init: Optional[Dict[str, Any]],
         config_run: Optional[Dict[str, Any]],
         context_length: Optional[int],
+        model_path: Optional[str] = None,
     ):
+        self._model_path = model_path
+        if model_path is not None and (not model_path or not Path(model_path).is_dir()):
+            raise ValueError("model_path must point to a local Llama 2 directory")
         super().__init__(
             name=name,
             config_init=config_init,
@@ -27,7 +32,7 @@ class Llama2(HuggingFace):
         )
         # Instantiate GenerationConfig object from config dict.
         self._hf_config_run = transformers.GenerationConfig.from_pretrained(
-            self._name,
+            self._model_path or self._name,
             **self._config_run,
         )
         # To avoid deprecation warning regarding usage of `max_length`.
@@ -36,7 +41,7 @@ class Llama2(HuggingFace):
     def init_model(self) -> Any:
         return transformers.pipeline(
             "text-generation",
-            model=self._name,
+            model=self._model_path or self._name,
             return_full_text=False,
             **self._config_init,
         )
@@ -66,14 +71,21 @@ def llama2_hf(
     name: Llama2.MODEL_NAMES,
     config_init: Optional[Dict[str, Any]] = SimpleFrozenDict(),
     config_run: Optional[Dict[str, Any]] = SimpleFrozenDict(),
+    model_path: Optional[str] = None,
 ) -> Callable[[Iterable[Iterable[str]]], Iterable[Iterable[str]]]:
     """Generates Llama 2 instance that can execute a set of prompts and return the raw responses.
     name (Literal): Name of the Llama 2 model. Has to be one of Llama2.get_model_names().
     config_init (Optional[Dict[str, Any]]): HF config for initializing the model.
     config_run (Optional[Dict[str, Any]]): HF config for running the model.
+    model_path (Optional[str]): Local directory with the model, tokenizer and generation
+        config. If omitted, load the named model from the Hugging Face Hub.
     RETURNS (Callable[[Iterable[str]], Iterable[str]]): Llama2 instance that can execute a set of prompts and return
         the raw responses.
     """
     return Llama2(
-        name=name, config_init=config_init, config_run=config_run, context_length=4096
+        name=name,
+        config_init=config_init,
+        config_run=config_run,
+        context_length=4096,
+        model_path=model_path,
     )
