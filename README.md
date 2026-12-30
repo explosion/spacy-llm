@@ -137,6 +137,39 @@ That's it! There's a lot of other features - prompt templating, more tasks, logg
 use those, check out https://spacy.io/api/large-language-models.
 
 
+### Choosing a prompt budget
+
+For `spacy.NER.v3`, the default shard mapper counts whitespace-separated
+words in the rendered prompt, including the instructions and examples.
+It multiplies that estimate by 1.1 before comparing it with the model's
+`context_length`. A 2,000-character document may therefore fit in a single
+prompt with a budget of 500. A model tokenizer can count more tokens than
+this estimate, especially for text without spaces.
+
+To use a character budget, register an estimator before assembling your pipeline:
+
+```python
+from spacy_llm.registry import registry
+
+@registry.llm_misc("example.CharacterCount.v1")
+def character_count():
+    return len
+```
+
+```ini
+[components.llm.task.shard_mapper]
+@llm_misc = "spacy.ShardMapper.v1"
+buffer_frac = 1.0
+
+[components.llm.task.shard_mapper.n_token_estimator]
+@llm_misc = "example.CharacterCount.v1"
+```
+
+For a token budget, return a callable that counts tokens with your model's
+tokenizer instead. Reserve room for the response and any chat formatting.
+If even the smallest shard exceeds the budget, shorten the template or
+examples, or increase the budget within the model's limits.
+
 ## 🚀 Ongoing work
 
 In the near future, we will
